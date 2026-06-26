@@ -1,0 +1,222 @@
+### BadWallet API & Payment Service Test Suite
+# Ce fichier contient des exemples de requêtes pour tester tous les endpoints
+# de badwallet-api (port 8080) et de payment-service (port 8081).
+# Supporté par les extensions REST Client (VS Code) ou l'éditeur HTTP d'IntelliJ.
+
+@walletHost = http://localhost:8080
+@paymentHost = http://localhost:8081
+
+
+# ==========================================
+# PARTIE 1 : badwallet-api (Port 8080)
+# ==========================================
+
+### 1.1 Seeder la base de données badwallet-api (Async)
+POST {{walletHost}}/api/wallets/seed?numWallets=10&eventsPerWallet=100
+Content-Type: application/json
+
+### 1.2 Créer un nouveau portefeuille
+POST {{walletHost}}/api/wallets
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221779998877",
+  "email": "testclient@gmail.com",
+  "initialBalance": 25000,
+  "code": "WLT-TEST001",
+  "currency": "XOF"
+}
+
+### 1.3 Lister tous les portefeuilles (Paginé)
+GET {{walletHost}}/api/wallets?page=0&size=10
+Content-Type: application/json
+
+### 1.4 Consulter un portefeuille par numéro de téléphone
+GET {{walletHost}}/api/wallets/+221770000003
+Content-Type: application/json
+
+### 1.5 Consulter uniquement le solde à jour
+GET {{walletHost}}/api/wallets/+221770000003/balance
+Content-Type: application/json
+
+### 1.6 Effectuer un Dépôt (Simulé via Stripe si CREDIT_CARD, ou direct)
+POST {{walletHost}}/api/wallets/1/deposit
+Content-Type: application/json
+
+{
+  "amount": 50000.00,
+  "paymentMethod": "CREDIT_CARD"
+}
+
+### 1.7 Effectuer un Retrait (frais de 1% plafonnés à 5000 CFA)
+POST {{walletHost}}/api/wallets/withdraw
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221770000001",
+  "amount": 10000.00
+}
+
+### 1.8 Effectuer un Transfert entre deux portefeuilles
+POST {{walletHost}}/api/wallets/transfer
+Content-Type: application/json
+
+{
+  "senderPhone": "+221770000001",
+  "receiverPhone": "+221770000002",
+  "amount": 2000.00
+}
+
+### 1.9 Payer une facture simple (ISM, WOYAFAL, RAPIDO) via microservice externe
+POST {{walletHost}}/api/wallets/pay
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221770000003",
+  "serviceName": "ISM",
+  "amount": 5000.00
+}
+
+### 1.10 Payer des factures spécifiques
+POST {{walletHost}}/api/wallets/pay-factures
+Content-Type: application/json
+
+{
+  "phoneNumber": "+221770000003",
+  "serviceName": "ISM",
+  "factureReferences": ["FAC-ISM-3-1", "FAC-ISM-3-3"]
+}
+
+### 1.11 Consulter l'historique des transactions (Event Stream) par téléphone
+GET {{walletHost}}/api/wallets/+221770000003/transactions
+Content-Type: application/json
+
+
+# ==========================================
+# PARTIE 2 : Proxy API dans badwallet-api (Port 8080)
+# ==========================================
+
+### 2.1 Récupérer les détails d'une transaction externe par sa référence
+GET {{walletHost}}/api/external/transactions/TX-ISM-000001
+Content-Type: application/json
+
+### 2.2 Consulter les factures impayées du mois en cours
+GET {{walletHost}}/api/external/factures/WLT-0000003/current
+Content-Type: application/json
+
+### 2.3 Consulter les factures impayées du mois en cours filtrées par unité de paiement (ex: WOYAFAL)
+GET {{walletHost}}/api/external/factures/WLT-0000003/current?unite=WOYAFAL
+Content-Type: application/json
+
+### 2.4 Consulter les factures impayées sur une période
+GET {{walletHost}}/api/external/factures/WLT-0000003/periode?debut=2026-05-01&fin=2026-07-01
+Content-Type: application/json
+
+### 2.5 Lancer une opération de paiement/dépôt/transfert coordonné (Proxy POST /pay)
+POST {{walletHost}}/api/external/pay
+Content-Type: application/json
+
+{
+  "type": "PAY_FACTURES",
+  "serviceName": "ISM",
+  "phoneNumber": "+221770000003",
+  "factureReferences": ["FAC-ISM-3-3"]
+}
+
+### 2.6 Déclencher la notification de factures impayées (Appelle payment-service qui déclenche le webhook)
+POST {{walletHost}}/api/external/factures/WLT-0000003/notify
+Content-Type: application/json
+
+### 2.7 Endpoint Webhook Callback (Appelé par payment-service pour envoyer les notifications SMS)
+POST {{walletHost}}/api/external/webhook
+Content-Type: application/json
+
+{
+  "codeWallet": "WLT-0000003",
+  "message": "Ceci est un test de webhook de notification."
+}
+
+
+# ==========================================
+# PARTIE 3 : payment-service (Port 8081)
+# ==========================================
+
+### 3.1 Régénérer les Seeders de payment-service
+POST {{paymentHost}}/api/external/seed
+Content-Type: application/json
+
+### 3.2 Importer des factures dans payment-service
+POST {{paymentHost}}/api/external/factures/import
+Content-Type: application/json
+
+{
+  "ismFactures": [
+    {
+      "reference": "FAC-ISM-999-1",
+      "codeWallet": "WLT-0000003",
+      "montant": 9500,
+      "mois": "2026-06",
+      "dateLimitPayement": "2026-07-15",
+      "payee": false
+    }
+  ],
+  "woyafalFactures": []
+}
+
+### 3.3 Consulter les unités de paiement de payment-service et leurs soldes
+GET {{paymentHost}}/api/external/unites
+Content-Type: application/json
+
+### 3.4 Lister toutes les transactions de payment-service (Paginé)
+GET {{paymentHost}}/api/external/transactions?page=0&size=10
+Content-Type: application/json
+
+### 3.5 Lister les transactions filtrées par type d'unité (ex: ISM)
+GET {{paymentHost}}/api/external/transactions?page=0&size=10&type=ISM
+Content-Type: application/json
+
+### 3.6 Consulter une transaction de payment-service par référence
+GET {{paymentHost}}/api/external/transactions/TX-ISM-000001
+Content-Type: application/json
+
+### 3.7 Récupérer les factures impayées du mois en cours
+GET {{paymentHost}}/api/external/factures/WLT-0000003/current
+Content-Type: application/json
+
+### 3.8 Récupérer les factures impayées d'un portefeuille sur une période
+GET {{paymentHost}}/api/external/factures/WLT-0000003/periode?debut=2026-05-01&fin=2026-07-01
+Content-Type: application/json
+
+### 3.9 Valider et calculer le montant total de factures spécifiques (Lookup)
+POST {{paymentHost}}/api/external/factures/lookup
+Content-Type: application/json
+
+{
+  "references": ["FAC-ISM-3-1"],
+  "serviceName": "ISM",
+  "allowPaid": false
+}
+
+### 3.10 Payer des factures directement dans payment-service
+POST {{paymentHost}}/api/external/factures/pay
+Content-Type: application/json
+
+{
+  "codeWallet": "WLT-0000003",
+  "references": ["FAC-ISM-3-1"],
+  "serviceName": "ISM"
+}
+
+### 3.11 Payer directement une somme vers une unité de paiement
+POST {{paymentHost}}/api/external/pay
+Content-Type: application/json
+
+{
+  "serviceName": "RAPIDO",
+  "phoneNumber": "+221770000003",
+  "amount": 1500
+}
+
+### 3.12 Déclencher la notification de factures impayées directement sur payment-service
+POST {{paymentHost}}/api/external/factures/WLT-0000003/notify
+Content-Type: application/json

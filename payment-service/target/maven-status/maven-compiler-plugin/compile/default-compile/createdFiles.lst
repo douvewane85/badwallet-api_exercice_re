@@ -1,0 +1,15 @@
+com/paymentservice/controller/PaymentController$PaymentRequest.class
+com/paymentservice/controller/PaymentController$PayFacturesRequest.class
+com/paymentservice/model/FactureISM.class
+com/paymentservice/model/FactureWOYAFAL.class
+com/paymentservice/repository/FactureISMRepository.class
+com/paymentservice/PaymentServiceApplication.class
+com/paymentservice/controller/PaymentController$PaymentResponse.class
+com/paymentservice/repository/FactureWOYAFALRepository.class
+com/paymentservice/controller/PaymentController$ImportInvoicesRequest.class
+com/paymentservice/model/UnitePaiement.class
+com/paymentservice/repository/TransactionRepository.class
+com/paymentservice/repository/UnitePaiementRepository.class
+com/paymentservice/controller/PaymentController$LookupRequest.class
+com/paymentservice/model/Transaction.class
+com/paymentservice/controller/PaymentController.class
